@@ -2,89 +2,124 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>本格QAデモサイト</title>
+    <title>QAポートフォリオ：多段階見積フォーム</title>
     <style>
         body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; padding: 40px; }
         .container { max-width: 600px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .step { display: none; }
+        .step.active { display: block; }
         .form-group { margin-bottom: 20px; }
         label { font-weight: bold; display: block; margin-bottom: 5px; }
         input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
         .error { color: #d93025; font-size: 0.85em; margin-top: 5px; display: none; }
-        #success-message { background: #e6f4ea; color: #1e8e3e; padding: 15px; border-radius: 5px; display: none; margin-top: 20px; }
-        .price-box { background: #f8f9fa; padding: 15px; border-left: 5px solid #1a73e8; margin-top: 20px; }
-        button { background: #1a73e8; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; }
+        .price-box { background: #f8f9fa; padding: 15px; border-left: 5px solid #1a73e8; margin: 20px 0; }
+        .summary-table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        .summary-table th, .summary-table td { border-bottom: 1px solid #eee; padding: 10px; text-align: left; }
+        button { background: #1a73e8; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
         button:disabled { background: #ccc; cursor: not-allowed; }
+        .secondary-btn { background: #6c757d; margin-top: 10px; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h2>🔧 カスタム見積・登録フォーム</h2>
-        
-        <div class="form-group">
-            <label>お名前（3文字以上必須）</label>
-            <input type="text" id="username" placeholder="唐沢 太郎">
-            <div id="name-error" class="error">お名前は3文字以上で入力してください</div>
+        <div id="step-input" class="step active">
+            <h2>🔧 Step 1: カスタム内容入力</h2>
+            <div class="form-group">
+                <label>お名前</label>
+                <input type="text" id="username" value="" placeholder="唐沢 勇">
+                <div id="name-error" class="error">お名前を入力してください</div>
+            </div>
+            <div class="form-group">
+                <label>車両タイプ</label>
+                <select id="car-type">
+                    <option value="light" data-price="50000">軽自動車</option>
+                    <option value="standard" data-price="80000">普通車</option>
+                    <option value="sports" data-price="120000">スポーツ/ワークス</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>カスタム箇所数 (0-10)</label>
+                <input type="number" id="custom-count" value="0" min="0" max="10">
+            </div>
+            <button id="to-confirm">確認画面へ進む</button>
         </div>
 
-        <div class="form-group">
-            <label>車両タイプ</label>
-            <select id="car-type">
-                <option value="light">軽自動車 (基本料: 50,000円)</option>
-                <option value="standard">普通車 (基本料: 80,000円)</option>
-                <option value="sports">スポーツ/ワークス (基本料: 120,000円)</option>
-            </select>
+        <div id="step-confirm" class="step">
+            <h2>👀 Step 2: 内容確認</h2>
+            <table class="summary-table">
+                <tr><th>お名前</th><td id="confirm-name"></td></tr>
+                <tr><th>車両タイプ</th><td id="confirm-type"></td></tr>
+                <tr><th>合計金額</th><td><strong id="confirm-price"></strong> 円</td></tr>
+            </table>
+            <div class="form-group">
+                <input type="checkbox" id="terms-check" style="width: auto;"> 
+                <label style="display: inline;" for="terms-check">上記内容で確定する</label>
+            </div>
+            <button id="to-thanks" disabled>この内容で送信する</button>
+            <button id="back-to-input" class="secondary-btn">修正する</button>
         </div>
 
-        <div class="form-group">
-            <label>カスタム箇所数 (1箇所 10,000円)</label>
-            <input type="number" id="custom-count" value="0" min="0" max="10">
-        </div>
-
-        <div class="price-box">
-            見積合計金額: <span id="total-price">50000</span> 円
-        </div>
-
-        <div class="form-group" style="margin-top: 20px;">
-            <input type="checkbox" id="terms-check" style="width: auto;"> 
-            <label style="display: inline;" for="terms-check">利用規約に同意する</label>
-        </div>
-
-        <button id="submit-btn" disabled>送信する</button>
-
-        <div id="success-message">
-            ✅ 送信が完了しました！見積内容を保存しました。
+        <div id="step-thanks" class="step">
+            <h2>✅ Step 3: 完了</h2>
+            <p>ありがとうございます。見積内容を保存しました。</p>
+            <p>お問い合わせ番号：<span id="order-id"></span></p>
+            <button id="back-to-top">トップへ戻る</button>
         </div>
     </div>
 
     <script>
-        const carPrices = { light: 50000, standard: 80000, sports: 120000 };
-        const customPrice = 10000;
-
-        const updatePrice = () => {
-            const type = document.getElementById('car-type').value;
-            const count = parseInt(document.getElementById('custom-count').value) || 0;
-            const total = carPrices[type] + (count * customPrice);
-            document.getElementById('total-price').innerText = total.toLocaleString();
+        // 画面切り替えの共通関数
+        const showStep = (stepId) => {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step-' + stepId).classList.add('active');
+            location.hash = stepId;
         };
 
-        document.getElementById('car-type').addEventListener('change', updatePrice);
-        document.getElementById('custom-count').addEventListener('input', updatePrice);
+        // 確認画面への遷移（バリデーション込）
+        document.getElementById('to-confirm').addEventListener('click', () => {
+            const name = document.getElementById('username').value.trim();
+            // 1文字以上のバリデーションチェック
+            if (name.length < 1) {
+                document.getElementById('name-error').style.display = 'block';
+                return;
+            }
+            document.getElementById('name-error').style.display = 'none';
+            
+            // 金額と内容の計算・反映
+            const typeSelect = document.getElementById('car-type');
+            const typeText = typeSelect.options[typeSelect.selectedIndex].text;
+            const basePrice = parseInt(typeSelect.options[typeSelect.selectedIndex].dataset.price);
+            const count = parseInt(document.getElementById('custom-count').value) || 0;
+            const total = basePrice + (count * 10000);
 
-        document.getElementById('terms-check').addEventListener('change', (e) => {
-            document.getElementById('submit-btn').disabled = !e.target.checked;
+            document.getElementById('confirm-name').innerText = name;
+            document.getElementById('confirm-type').innerText = typeText;
+            document.getElementById('confirm-price').innerText = total.toLocaleString();
+            
+            showStep('confirm');
         });
 
-        document.getElementById('submit-btn').addEventListener('click', () => {
-            const name = document.getElementById('username').value;
-            const error = document.getElementById('name-error');
-            if (name.length < 3) {
-                error.style.display = 'block';
-            } else {
-                error.style.display = 'none';
-                setTimeout(() => {
-                    document.getElementById('success-message').style.display = 'block';
-                }, 800);
-            }
+        // 「修正する」ボタン（Step 2 -> Step 1）
+        document.getElementById('back-to-input').addEventListener('click', () => showStep('input'));
+
+        // 利用規約チェックボックスによる送信ボタンの有効化
+        document.getElementById('terms-check').addEventListener('change', (e) => {
+            document.getElementById('to-thanks').disabled = !e.target.checked;
+        });
+
+        // 完了画面への遷移（送信）
+        document.getElementById('to-thanks').addEventListener('click', () => {
+            document.getElementById('order-id').innerText = Math.floor(Math.random() * 1000000);
+            showStep('thanks');
+        });
+
+        // 「トップへ戻る」ボタン（Step 3 -> Step 1 & リセット）
+        document.getElementById('back-to-top').addEventListener('click', () => {
+            document.getElementById('username').value = "";
+            document.getElementById('custom-count').value = "0";
+            document.getElementById('terms-check').checked = false;
+            document.getElementById('to-thanks').disabled = true;
+            showStep('input');
         });
     </script>
 </body>
