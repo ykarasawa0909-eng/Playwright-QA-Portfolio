@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chatbot Support | QA Test Target</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f3f4f6;
+            --bot-msg-color: #ffffff;
+            --user-msg-color: #2563eb;
+        }
+        body { font-family: sans-serif; margin: 0; background: var(--bg-color); color: #1f2937; }
+        
+        /* Layout */
+        header { background: #ffffff; padding: 1rem 2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .brand { font-weight: 700; font-size: 1.25rem; color: var(--primary-color); }
+        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+        
+        /* Chat UI */
+        #chat-widget { 
+            position: fixed; bottom: 2rem; right: 2rem; 
+            width: 380px; height: 550px; 
+            background: #ffffff; border-radius: 1rem; 
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); 
+            display: none; flex-direction: column; overflow: hidden;
+            border: 1px solid #e5e7eb;
+        }
+        #chat-widget.open { display: flex; }
+        
+        #chat-header { background: var(--primary-color); color: #ffffff; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+        #chat-messages { flex: 1; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; background: #f9fafb; }
+        
+        .message { max-width: 85%; padding: 0.75rem 1rem; border-radius: 1rem; font-size: 0.875rem; line-height: 1.5; }
+        .bot { align-self: flex-start; background: var(--bot-msg-color); border: 1px solid #e5e7eb; color: #374151; border-bottom-left-radius: 0.25rem; }
+        .user { align-self: flex-end; background: var(--user-msg-color); color: #ffffff; border-bottom-right-radius: 0.25rem; }
+        
+        /* Input Area */
+        #chat-input-form { padding: 1rem; border-top: 1px solid #e5e7eb; display: flex; gap: 0.5rem; }
+        #user-input { flex: 1; border: 1px solid #d1d5db; padding: 0.5rem 1rem; border-radius: 9999px; outline: none; font-size: 0.875rem; }
+        #user-input:focus { border-color: var(--primary-color); }
+        #send-btn { background: var(--primary-color); color: #ffffff; border: none; padding: 0.5rem 1rem; border-radius: 9999px; cursor: pointer; }
+
+        /* Trigger Button */
+        #chat-trigger { position: fixed; bottom: 2rem; right: 2rem; width: 60px; height: 60px; background: var(--primary-color); border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; color: white; font-size: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        #chat-trigger:hover { transform: scale(1.05); }
+
+        .typing-indicator { font-size: 0.75rem; color: #6b7280; padding: 0.5rem 1rem; display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">Service Portal</div>
+</header>
+
+<main class="container">
+    <section style="background: white; padding: 2rem; border-radius: 0.5rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+        <h1>QA Automation Test Target</h1>
+        <p>このページはAIチャットボットの自動テストをシミュレートするための環境です。</p>
+        <p>右下のアイコンをクリックしてチャットを開始してください。</p>
+    </section>
+</main>
+
+<div id="chat-trigger">💬</div>
+
+<div id="chat-widget">
+    <div id="chat-header">
+        <span>Support Chat</span>
+        <button id="close-btn" style="background:none; border:none; color:white; cursor:pointer; font-size:1.2rem;">×</button>
+    </div>
+    <div id="chat-messages">
+        <div class="message bot">こんにちは！何かお手伝いできることはありますか？</div>
+    </div>
+    <div id="typing" class="typing-indicator">AIが回答を生成中...</div>
+    <form id="chat-input-form">
+        <input type="text" id="user-input" placeholder="メッセージを入力..." autocomplete="off">
+        <button type="submit" id="send-btn">送信</button>
+    </form>
+</div>
+
+<script>
+    const trigger = document.getElementById('chat-trigger');
+    const widget = document.getElementById('chat-widget');
+    const closeBtn = document.getElementById('close-btn');
+    const form = document.getElementById('chat-input-form');
+    const input = document.getElementById('user-input');
+    const messages = document.getElementById('chat-messages');
+    const typing = document.getElementById('typing');
+
+    // FAQ Data
+    const responses = {
+        "料金": "スタンダードプランは月額2,000円からご利用いただけます。",
+        "導入": "導入については、最短3営業日で環境をご用意可能です。",
+        "パスワード": "ログイン画面の「再設定」リンクからパスワードの変更が可能です。",
+        "デフォルト": "詳細については、担当者より改めてご連絡させていただきます。"
+    };
+
+    trigger.onclick = () => { widget.classList.add('open'); trigger.style.display = 'none'; };
+    closeBtn.onclick = () => { widget.classList.remove('open'); trigger.style.display = 'flex'; };
+
+    const addMessage = (text, type) => {
+        const div = document.createElement('div');
+        div.className = `message ${type}`;
+        div.innerText = text;
+        messages.appendChild(div);
+        messages.scrollTop = messages.scrollHeight;
+    };
+
+    form.onsubmit = (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMessage(text, 'user');
+        input.value = '';
+        typing.style.display = 'block';
+
+        // 非同期応答のシミュレーション（QAテスト用）
+        setTimeout(() => {
+            typing.style.display = 'none';
+            let reply = responses["デフォルト"];
+            for (let key in responses) {
+                if (text.includes(key)) reply = responses[key];
+            }
+            addMessage(reply, 'bot');
+        }, 1200);
+    };
+</script>
+
+</body>
+</html>
